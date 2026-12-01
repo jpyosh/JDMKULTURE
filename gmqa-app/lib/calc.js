@@ -794,12 +794,15 @@ function passbookExpected({ startDate, startBalance, remittances }) {
 
 // The printed Service Invoice (Invoice & Forms tab): nothing is saved or booked, it only adds up the paper.
 // AMOUNT is each line's amount, as on the shop's paper form (not qty × price). Amounts may be typed with ₱ or commas;
-// anything that is not a number counts as 0. The browser mirrors this in public/js/views/forms.js.
+// anything that is not a number counts as 0. A down payment already received comes off the total due, leaving
+// the balance. The browser mirrors this in public/js/views/forms.js.
 const invoiceAmount = v => { const n = Number(String(v ?? '').replace(/[₱,\s]/g, '')); return Number.isFinite(n) ? n : 0; };
-function invoiceTotals(lines, discount) {
+function invoiceTotals(lines, discount, downpayment) {
   const subtotal = sum(lines || [], l => invoiceAmount(l.amount));
   const off = round2(invoiceAmount(discount));
-  return { subtotal, discount: off, total: round2(subtotal - off) };
+  const total = round2(subtotal - off);
+  const down = round2(invoiceAmount(downpayment));
+  return { subtotal, discount: off, total, downpayment: down, balance: round2(total - down) };
 }
 
 module.exports = {
