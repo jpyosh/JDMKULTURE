@@ -1060,6 +1060,15 @@ textarea[data-paste-text]{width:100%;margin-bottom:10px;font-family:var(--mono);
 #view-forms .doc-table textarea{height:auto;}
 #view-forms .doc-line-actions{display:flex;gap:8px;margin:2mm 0 0;}
 #view-forms .doc-totals{display:grid;gap:1.8mm;width:47%;box-sizing:border-box;margin:3.4mm 0 0 auto;padding:2.6mm 4.5mm 3mm;border:var(--rule);}
+/* What was paid ahead and what is left, under the total due. */
+#view-forms .doc-totals .doc-down{margin-top:.6mm;padding-top:2.2mm;border-top:.3mm solid #cfcfcf;}
+/* Payment details and the client's signature sit beside the totals box, so the invoice stays one sheet. */
+#view-forms .doc-money{display:grid;grid-template-columns:1fr 47%;column-gap:8mm;margin:3.4mm 0 0;}
+#view-forms .doc-money .doc-totals{width:auto;margin:0;}
+#view-forms .doc-pay{display:flex;flex-direction:column;min-width:0;}
+#view-forms .doc-pay .doc-h{margin-top:0;}
+#view-forms .doc-pay .doc-checks{gap:2.4mm 6mm;}
+#view-forms .doc-pay .doc-signs{margin-top:auto;padding-top:8mm;}
 #view-forms .doc-checks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2mm 7mm;}
 #view-forms .doc-check{display:inline-flex;align-items:flex-start;gap:2.2mm;font-weight:400;color:#111;cursor:pointer;}
 #view-forms .doc-check input[type=checkbox]{

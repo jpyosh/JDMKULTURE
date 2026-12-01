@@ -459,8 +459,16 @@ test('parts weekly net: a pay week counts in the period that holds its Saturday'
 test('invoice totals: subtotal is the sum of the amounts, less the discount', () => {
   const { invoiceTotals } = require('../lib/calc');
   assert.deepEqual(invoiceTotals([{ amount: '1,500' }, { amount: 350.5 }, { amount: '' }, { amount: '₱ 100' }], '200'),
-    { subtotal: 1950.5, discount: 200, total: 1750.5 });
-  assert.deepEqual(invoiceTotals([], ''), { subtotal: 0, discount: 0, total: 0 }, 'a blank invoice is zero');
-  assert.deepEqual(invoiceTotals([{ amount: 'abc' }, { amount: '500' }], 'x'), { subtotal: 500, discount: 0, total: 500 }, 'text that is not a number counts as 0');
+    { subtotal: 1950.5, discount: 200, total: 1750.5, downpayment: 0, balance: 1750.5 });
+  assert.deepEqual(invoiceTotals([], ''), { subtotal: 0, discount: 0, total: 0, downpayment: 0, balance: 0 }, 'a blank invoice is zero');
+  assert.deepEqual(invoiceTotals([{ amount: 'abc' }, { amount: '500' }], 'x'), { subtotal: 500, discount: 0, total: 500, downpayment: 0, balance: 500 }, 'text that is not a number counts as 0');
   assert.equal(invoiceTotals([{ amount: '0.1' }, { amount: '0.2' }], 0).subtotal, 0.3, 'centavos add up exactly');
+});
+
+test('invoice totals: a down payment comes off the total due, leaving the balance', () => {
+  const { invoiceTotals } = require('../lib/calc');
+  assert.deepEqual(invoiceTotals([{ amount: '1,500' }, { amount: '350.50' }], '200', '₱ 1,000'),
+    { subtotal: 1850.5, discount: 200, total: 1650.5, downpayment: 1000, balance: 650.5 });
+  assert.equal(invoiceTotals([{ amount: '5000' }], '', '5,000').balance, 0, 'paid in full up front');
+  assert.equal(invoiceTotals([{ amount: '0.3' }], '', '0.1').balance, 0.2, 'centavos come off exactly');
 });

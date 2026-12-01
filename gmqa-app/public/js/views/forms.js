@@ -15,13 +15,16 @@ const DOCS = [
 ];
 const PAY = ['Cash', 'GCash', 'Bank Transfer', 'Credit Card'];
 
-// Mirrors invoiceTotals in lib/calc.js (tested there): AMOUNT is each line's amount; subtotal less discount is the total.
+// Mirrors invoiceTotals in lib/calc.js (tested there): AMOUNT is each line's amount; subtotal less discount is the total;
+// the total less the down payment is the balance.
 const round2 = n => Math.round(n * 100) / 100;
 const amount = v => { const n = Number(String(v ?? '').replace(/[₱,\s]/g, '')); return Number.isFinite(n) ? n : 0; };
-function invoiceTotals(lines, discount) {
+function invoiceTotals(lines, discount, downpayment) {
   const subtotal = round2(lines.reduce((t, l) => t + amount(l.amount), 0));
   const off = round2(amount(discount));
-  return { subtotal, discount: off, total: round2(subtotal - off) };
+  const total = round2(subtotal - off);
+  const down = round2(amount(downpayment));
+  return { subtotal, discount: off, total, downpayment: down, balance: round2(total - down) };
 }
 const money = n => n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -71,14 +74,22 @@ const INVOICE = `
       <button type="button" class="btn ghost small" data-add-line>+ Add line</button>
       <button type="button" class="btn ghost small" data-remove-line>− Remove last line</button>
     </div>
-    <div class="doc-totals">
+    <div class="doc-money">
+     <div class="doc-pay">
+      <h3 class="doc-h">PAYMENT DETAILS</h3>
+      <div class="doc-checks">${PAY.map(p => box(`data-pay="${p}"`, p)).join('')}
+        <label class="doc-check other"><input type="checkbox" data-pay="Other"><span>Other:</span><input type="text" data-k="pay_other" autocomplete="off" aria-label="Other payment"></label>
+      </div>
+      <div class="doc-signs">${sign('Client Signature:')}</div>
+     </div>
+     <div class="doc-totals">
       <div class="doc-field"><span>Subtotal: ₱</span><span class="doc-out" data-subtotal></span></div>
       <label class="doc-field"><span>Discount: ₱</span><input type="text" data-k="discount" inputmode="decimal" autocomplete="off"></label>
       <div class="doc-field"><span>TOTAL DUE: ₱</span><span class="doc-out" data-total></span></div>
-    </div>
-    <h3 class="doc-h">PAYMENT DETAILS</h3>
-    <div class="doc-checks">${PAY.map(p => box(`data-pay="${p}"`, p)).join('')}
-      <label class="doc-check other"><input type="checkbox" data-pay="Other"><span>Other:</span><input type="text" data-k="pay_other" autocomplete="off" aria-label="Other payment"></label>
+      <label class="doc-field doc-down"><span>Down payment: ₱</span><input type="text" data-k="downpayment" inputmode="decimal" autocomplete="off"></label>
+      ${field('Down payment date:', 'downpayment_date', { type: 'date' })}
+      <div class="doc-field"><span>BALANCE: ₱</span><span class="doc-out" data-balance></span></div>
+     </div>
     </div>
     <h3 class="doc-h">REMARKS</h3>
     <textarea class="doc-remarks" data-k="remarks" rows="4" aria-label="Remarks"></textarea>
@@ -249,10 +260,13 @@ function addLine() { $('[data-lines]', root).insertAdjacentHTML('beforeend', lin
 function totals() {
   const lines = $$('[data-line]', root).map(r => ({ amount: r.querySelector('[data-l="amount"]').value }));
   const discount = $('[data-k="discount"]', root).value;
+  const down = $('[data-k="downpayment"]', root).value;
   const blank = !lines.some(l => l.amount.trim()) && !discount.trim();
-  const t = invoiceTotals(lines, discount);
+  const t = invoiceTotals(lines, discount, down);
   $('[data-subtotal]', root).textContent = blank ? '' : money(t.subtotal);
   $('[data-total]', root).textContent = blank ? '' : money(t.total);
+  // No down payment: the balance is left blank (the total due is what is owed).
+  $('[data-balance]', root).textContent = down.trim() ? money(t.balance) : '';
 }
 
 // Vehicle Make/Model on the release follows Make and Model until someone types in it.
@@ -279,7 +293,7 @@ function onInput(e) {
   if (t.matches('[data-k]')) syncField(t);
   if (t.matches('[data-line] textarea')) grow(t);
   if (t.matches('.doc-remarks')) growRemarks();
-  if (t.matches('[data-l="amount"], [data-k="discount"]')) totals();
+  if (t.matches('[data-l="amount"], [data-k="discount"], [data-k="downpayment"]')) totals();
   if (t.closest('.papers')) save();
 }
 

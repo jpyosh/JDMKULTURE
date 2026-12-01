@@ -2261,6 +2261,14 @@ async function launch() {
       await paper('invoice').locator('[data-k="discount"]').fill('200');
       assert.equal(await paper('invoice').locator('[data-subtotal]').textContent(), '1,850.50');
       assert.equal(await paper('invoice').locator('[data-total]').textContent(), '1,650.50');
+      // No down payment typed: the balance line is left blank for pen.
+      assert.equal(await paper('invoice').locator('[data-balance]').textContent(), '');
+      // A down payment, with the day it was paid, comes off the total due and leaves the balance.
+      await paper('invoice').locator('[data-k="downpayment"]').fill('1,000');
+      await paper('invoice').locator('[data-k="downpayment_date"]').fill('2026-11-18');
+      await paper('invoice').locator('[data-k="downpayment_date"]').dispatchEvent('change');
+      assert.equal(await paper('invoice').locator('[data-balance]').textContent(), '650.50');
+      assert.match(await paper('invoice').locator('.doc-signs').textContent(), /Client Signature:/, 'the client signs the invoice');
       const fits = await rows.nth(0).locator('[data-l="desc"]').evaluate(el => el.scrollHeight <= el.clientHeight + 1);
       assert.ok(fits, 'a long description grows its line instead of being cut off');
       await forms.locator('[data-add-line]').click();
@@ -2299,6 +2307,8 @@ async function launch() {
       assert.equal(await paper('invoice').locator('[data-k="name"]').inputValue(), 'Smoke Customer');
       assert.equal(await paper('invoice').locator('[data-line]').nth(1).locator('[data-l="desc"]').inputValue(), 'Interior vacuum');
       assert.equal(await paper('invoice').locator('[data-total]').textContent(), '1,650.50');
+      assert.equal(await paper('invoice').locator('[data-balance]').textContent(), '650.50');
+      assert.equal(await paper('invoice').locator('[data-k="downpayment_date"]').inputValue(), '2026-11-18');
       assert.ok(await paper('invoice').locator('[data-pay="GCash"]').isChecked());
 
       // Print: only the papers ticked, one A4 page each, with what was typed.
@@ -2326,6 +2336,10 @@ async function launch() {
       assert.match(p1, /Smoke Customer/);
       assert.match(p1, /1,650\.50/);
       assert.match(p1, /Date:\s*November 20, 2026/, 'the date picked, written out, never 11/20 or 20/11');
+      assert.match(p1, /Down payment: ₱\s*1,000/);
+      assert.match(p1, /Down payment date:\s*November 18, 2026/);
+      assert.match(p1, /BALANCE: ₱\s*650\.50/);
+      assert.match(p1, /Client Signature:/);
       assert.doesNotMatch(p1, /\d{1,2}\/\d{1,2}\/\d{4}/);
       assert.match(p1, /Line one of the note[\s\S]*Line five/, 'every line of Remarks prints');
       assert.match(p2, /November 20, 2026/);
@@ -2349,6 +2363,25 @@ async function launch() {
       assert.equal(await paper('invoice').locator('[data-total]').textContent(), '');
       assert.equal(await paper('invoice').locator('[data-line]').count(), 5);
       assert.equal(await paper('invoice').locator('[data-k="date"]').inputValue(), browserToday);
+      assert.equal(await paper('invoice').locator('[data-k="downpayment_date"]').inputValue(), '', 'no down payment date until one is paid');
+      assert.equal(await paper('invoice').locator('[data-balance]').textContent(), '');
+
+      // An everyday invoice (a few lines, a down payment, a short note) prints on one sheet, signature line included.
+      await rows.nth(0).locator('[data-l="desc"]').fill('Full detail');
+      await rows.nth(0).locator('[data-l="amount"]').fill('3,500');
+      await rows.nth(1).locator('[data-l="desc"]').fill('Engine bay clean');
+      await rows.nth(1).locator('[data-l="amount"]').fill('800');
+      await paper('invoice').locator('[data-k="downpayment"]').fill('2,000');
+      await paper('invoice').locator('[data-k="remarks"]').fill('Pick up Saturday');
+      for (const d of ['waiver', 'release', 'aftercare']) await forms.locator(`[data-pick="${d}"]`).uncheck();
+      const one = await pdfjs.getDocument({ data: new Uint8Array(await page.pdf({ preferCSSPageSize: true, printBackground: false })), useSystemFonts: false }).promise;
+      assert.equal(one.numPages, 1, 'an everyday invoice is one A4 sheet');
+      const oneText = (await (await one.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+      assert.match(oneText, /BALANCE: ₱\s*2,300\.00/);
+      assert.match(oneText, /Client Signature:/);
+      if (SHOTS) fs.writeFileSync(path.join(SHOTS, '19-forms-invoice.pdf'), await page.pdf({ preferCSSPageSize: true, printBackground: false }));
+      for (const d of ['waiver', 'release', 'aftercare']) await forms.locator(`[data-pick="${d}"]`).check();
+      await forms.locator('[data-clear]').click();
     });
 
     await step('Enter in a box does what the button next to it does', async () => {
